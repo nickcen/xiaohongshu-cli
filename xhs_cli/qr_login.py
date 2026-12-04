@@ -12,6 +12,7 @@ Supports two backends:
 from __future__ import annotations
 
 import logging
+import os
 import random
 import subprocess
 import sys
@@ -356,7 +357,8 @@ def _browser_assisted_qrcode_login(
 
     _emit_status(on_status, "🔑 Starting browser-assisted QR login...")
 
-    with Camoufox(headless=False) as browser:
+    proxy = os.environ.get("XHS_CLI_PROXY")
+    with Camoufox(headless=False, **({"proxy": {"server": proxy}} if proxy else {})) as browser:
         page = browser.new_page()
 
         def _handle_response(response) -> None:

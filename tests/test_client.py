@@ -69,7 +69,45 @@ class TestCreatorEndpoints:
             client.close()
 
 
+class TestCommentEndpoints:
+    def test_comment_page_matches_browser_query(self, monkeypatch):
+        captured = []
+
+        def fake_get(self, uri, params=None):
+            captured.append((uri, params))
+            return {"comments": [], "has_more": False}
+
+        monkeypatch.setattr(XhsClient, "_main_api_get", fake_get)
+        client = XhsClient({"a1": "cookie"})
+        try:
+            client.get_comments("note-123", xsec_token="token", xsec_source="pc_search")
+            client.get_comments("note-123", cursor="next", xsec_token="token", xsec_source="pc_search")
+        finally:
+            client.close()
+
+        assert captured[0] == ("/api/sns/web/v2/comment/page", {
+            "note_id": "note-123", "image_formats": "jpg,webp", "xsec_token": "token",
+        })
+        assert captured[1][1]["cursor"] == "next"
+
+
 class TestTransportCookies:
+    def test_explicit_account_proxy_is_used(self, monkeypatch):
+        captured = {}
+        real_client = httpx.Client
+
+        def capture_client(*args, **kwargs):
+            captured.update(kwargs)
+            return real_client(*args, **kwargs)
+
+        monkeypatch.setenv("XHS_CLI_PROXY", "http://127.0.0.1:7890")
+        monkeypatch.setattr("xhs_cli.client.httpx.Client", capture_client)
+        client = XhsClient({"a1": "cookie"})
+        try:
+            assert captured["proxy"] == "http://127.0.0.1:7890"
+        finally:
+            client.close()
+
     def test_request_with_retry_merges_response_cookies(self, monkeypatch):
         request = httpx.Request("POST", "https://edith.xiaohongshu.com/api/test")
         response = httpx.Response(

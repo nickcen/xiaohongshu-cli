@@ -402,14 +402,13 @@ class ReadingEndpointsMixin:
             )
         if source:
             cache_note_context(note_id, token, source)
+        params = {"note_id": note_id, "image_formats": "jpg,webp", "xsec_token": token}
+        if cursor:
+            params["cursor"] = cursor
+        if top_comment_id:
+            params["top_comment_id"] = top_comment_id
         try:
-            return self._main_api_get("/api/sns/web/v2/comment/page", {
-                "note_id": note_id,
-                "cursor": cursor,
-                "top_comment_id": top_comment_id,
-                "image_formats": "jpg,webp,avif",
-                "xsec_token": token,
-            })
+            return self._main_api_get("/api/sns/web/v2/comment/page", params)
         except (NeedVerifyError, XhsApiError):
             if not used_cached_context:
                 raise
@@ -419,13 +418,7 @@ class ReadingEndpointsMixin:
                 raise
             if refreshed_source:
                 cache_note_context(note_id, refreshed_token, refreshed_source)
-            return self._main_api_get("/api/sns/web/v2/comment/page", {
-                "note_id": note_id,
-                "cursor": cursor,
-                "top_comment_id": top_comment_id,
-                "image_formats": "jpg,webp,avif",
-                "xsec_token": refreshed_token,
-            })
+            return self._main_api_get("/api/sns/web/v2/comment/page", {**params, "xsec_token": refreshed_token})
 
     def get_all_comments(
         self,

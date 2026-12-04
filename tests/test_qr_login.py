@@ -1,10 +1,30 @@
 """Unit tests for QR code login flow."""
 
+import sys
+import types
+
 import pytest
 
 from xhs_cli.command_normalizers import normalize_xhs_user_payload
 from xhs_cli.exceptions import XhsApiError
 from xhs_cli.qr_login import BrowserQrLoginUnavailable, _normalize_browser_cookies, qrcode_login
+
+
+def test_browser_qr_login_passes_configured_proxy(monkeypatch):
+    from xhs_cli.qr_login import _browser_assisted_qrcode_login
+
+    captured = {}
+
+    def fake_camoufox(**kwargs):
+        captured.update(kwargs)
+        raise RuntimeError("browser launch intercepted")
+
+    monkeypatch.setenv("XHS_CLI_PROXY", "http://127.0.0.1:7890")
+    monkeypatch.setattr("xhs_cli.qr_login._ensure_camoufox_ready", lambda: None)
+    monkeypatch.setitem(sys.modules, "camoufox.sync_api", types.SimpleNamespace(Camoufox=fake_camoufox))
+    with pytest.raises(RuntimeError, match="browser launch intercepted"):
+        _browser_assisted_qrcode_login()
+    assert captured["proxy"] == {"server": "http://127.0.0.1:7890"}
 
 
 class _FakeQrClient:

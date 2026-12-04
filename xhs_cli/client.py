@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import time
 from typing import Any
@@ -55,7 +56,11 @@ class XhsClient(
         max_retries: int = 3,
     ):
         self.cookies = cookies
-        self._http = httpx.Client(timeout=timeout, follow_redirects=True)
+        self._http = httpx.Client(
+            timeout=timeout,
+            follow_redirects=True,
+            proxy=os.environ.get("XHS_CLI_PROXY") or None,
+        )
         self._request_delay = request_delay
         self._base_request_delay = request_delay
         self._max_retries = max_retries
