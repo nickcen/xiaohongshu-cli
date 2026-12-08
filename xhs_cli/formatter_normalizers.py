@@ -182,6 +182,9 @@ def normalize_notifications(data: dict[str, Any]) -> list[dict[str, Any]]:
             "nickname": user.get("nickname", ""),
             "title": message.get("title", ""),
             "note_content": item.get("content", ""),
+            "comment_content": (message.get("comment_info") or {}).get("content", ""),
+            "note_id": item.get("id", ""),
+            "comment_id": (message.get("comment_info") or {}).get("id", ""),
             "time": message.get("time", 0),
         })
     return normalized

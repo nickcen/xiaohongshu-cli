@@ -299,15 +299,24 @@ def render_notifications(data: dict[str, Any], notif_type: str) -> None:
     table.add_column("#", style="dim", width=3)
     table.add_column("用户", width=12)
     table.add_column("内容", width=40)
+    if notif_type == "mentions":
+        table.add_column("评论 ID", width=24)
+        table.add_column("笔记 ID", width=24)
     table.add_column("时间", width=12)
 
-    for i, msg in enumerate(messages[:20], 1):
+    for i, msg in enumerate(messages, 1):
         nickname = msg["nickname"]
         title = msg["title"]
         note_content = msg["note_content"]
-        display = title + (f"\n{note_content[:30]}" if note_content else "")
+        comment_content = msg["comment_content"]
+        display = title + (f"\n{comment_content[:80]}" if comment_content else "")
+        if note_content:
+            display += f"\n笔记: {note_content[:30]}"
         ts = msg["time"]
         time_str = _time.strftime("%m-%d %H:%M", _time.localtime(ts)) if ts else ""
-        table.add_row(str(i), nickname, display, time_str)
+        row = [str(i), nickname, display]
+        if notif_type == "mentions":
+            row.extend([msg["comment_id"], msg["note_id"]])
+        table.add_row(*row, time_str)
 
     console.print(table)

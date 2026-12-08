@@ -3,7 +3,8 @@
 import click
 
 from ..command_normalizers import normalize_unread_summary
-from ..formatter import console, render_notifications
+from ..formatter import console, print_success, render_notifications
+from ..formatter_normalizers import normalize_notifications
 from ._common import handle_command, structured_output_options
 
 
@@ -34,6 +35,31 @@ def notifications(ctx, notif_type: str, cursor: str, num: int, as_json: bool, as
         as_json=as_json,
         as_yaml=as_yaml,
     )
+
+
+@click.command("reply-notification")
+@click.argument("index", type=click.IntRange(min=1))
+@click.option("--content", "-c", required=True, help="Reply content")
+@click.option("--cursor", default="", help="Pagination cursor used when listing notifications")
+@click.option("--num", default=20, type=click.IntRange(min=1), help="Page size used when listing notifications")
+@structured_output_options
+@click.pass_context
+def reply_notification(ctx, index: int, content: str, cursor: str, num: int, as_json: bool, as_yaml: bool):
+    """Reply to a comment in the current 评论和@ notification page by its 1-based index."""
+    def _reply(client):
+        messages = normalize_notifications(client.get_notification_mentions(cursor=cursor, num=num))
+        if index > len(messages):
+            raise click.ClickException(f"Notification #{index} is not on this page ({len(messages)} items)")
+        target = messages[index - 1]
+        note_id, comment_id = target["note_id"], target["comment_id"]
+        if not note_id or not comment_id:
+            raise click.ClickException(f"Notification #{index} is not a replyable comment")
+        result = client.reply_comment(note_id, comment_id, content)
+        return {"note_id": note_id, "comment_id": comment_id, "result": result}
+
+    handle_command(ctx, action=_reply,
+                   render=lambda data: print_success(f"Reply posted on comment {data['comment_id']}"),
+                   as_json=as_json, as_yaml=as_yaml)
 
 
 @click.command()

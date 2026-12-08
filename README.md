@@ -139,6 +139,8 @@ xhs delete <note_id> -y               # Skip confirmation
 # ─── Notifications ────────────────────────────────
 xhs unread                             # Unread counts (likes, mentions, follows)
 xhs notifications                      # 评论和@ notifications
+xhs reply-notification 1 -c "谢谢"      # 回复当前评论和@通知列表中的第 1 条评论
+xhs send-message 5aa77e444eacab74eb5e6ccd -c "你好"  # 按 openUid 发送文本私信
 xhs notifications --type likes        # 赞和收藏 notifications
 xhs notifications --type connections   # 新增关注 notifications
 
@@ -422,6 +424,8 @@ xhs delete <note_id> -y                # 跳过确认
 # 通知
 xhs unread                             # 未读数
 xhs notifications                      # 评论和 @ 通知
+xhs reply-notification 1 -c "谢谢"      # 回复当前评论和 @ 通知列表中的第 1 条评论
+xhs send-message 5aa77e444eacab74eb5e6ccd -c "你好"  # 按 openUid 发送文本私信
 xhs notifications --type likes         # 赞和收藏通知
 xhs notifications --type connections   # 新增关注通知
 ```

@@ -18,6 +18,7 @@ Usage:
     xhs favorites [user_id]
     xhs my-notes [--page N]
     xhs notifications [--type mentions|likes|connections]
+    xhs reply-notification <index> --content "..."
     xhs unread
     xhs post --title "..." --body "..." --images img.png
     xhs delete <id_or_url> [-y]
@@ -31,7 +32,7 @@ import sys
 import click
 
 from . import __version__
-from .commands import auth, creator, interactions, notifications, reading, social
+from .commands import auth, chat, creator, interactions, notifications, reading, social
 
 
 def _fix_windows_encoding() -> None:
@@ -113,7 +114,9 @@ cli.add_command(creator.delete)
 # ─── Notification commands ──────────────────────────────────────────────────
 
 cli.add_command(notifications.notifications)
+cli.add_command(notifications.reply_notification)
 cli.add_command(notifications.unread)
+cli.add_command(chat.send_message)
 
 if __name__ == "__main__":
     cli()

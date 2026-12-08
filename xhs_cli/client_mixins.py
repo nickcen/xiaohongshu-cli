@@ -669,6 +669,53 @@ class NotificationEndpointsMixin:
             "cursor": cursor,
         })
 
+    def send_chat_text(self, receiver_id: str, text: str) -> dict[str, Any]:
+        """Send a text private message through the web chat HTTP short link."""
+        import httpx
+
+        from .chat_wire import decode_chat_ack, encode_text_message, encrypt_message
+        from .constants import EDITH_HOST, HOME_URL
+        from .exceptions import XhsApiError
+        from .signing import sign_main_api
+
+        sender_id = self.get_self_info().get("user_id")
+        if not sender_id:
+            raise XhsApiError("Could not resolve current user ID for chat")
+        uri = "/api/im/web/short_link/send_message"
+        payload = {"message": encrypt_message(encode_text_message(sender_id, receiver_id, text))}
+        headers = {**self._base_headers(), **sign_main_api("POST", uri, self.cookies, payload=payload)}
+        headers["referer"] = f"{HOME_URL}/chat?openUid={receiver_id}"
+        # A timeout after submission may still mean delivery; never auto-retry a private message.
+        try:
+            response = self._http.request("POST", f"{EDITH_HOST}{uri}", headers=headers,
+                                          json=payload, timeout=15)
+        except httpx.RequestError as exc:
+            raise XhsApiError(f"Chat send result unknown; do not retry without checking the chat: {exc}") from exc
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise XhsApiError("Chat send result unknown; server returned non-JSON response") from exc
+        if data.get("code") != 0:
+            raise XhsApiError(f"Chat send failed: {data.get('msg', data.get('message', 'unknown error'))}",
+                              code=data.get("code"), response=data)
+        result = data.get("data")
+        ack = None
+        if isinstance(result, str):
+            try:
+                ack = decode_chat_ack(result, wrapped=True)
+            except ValueError as exc:
+                raise XhsApiError("Chat send result unknown; could not decode acknowledgment") from exc
+            if ack["code"] != 0:
+                raise XhsApiError(f"Chat send rejected: {ack['msg']}", code=ack["code"])
+        elif isinstance(result, dict) and isinstance(result.get("chatAck"), str):
+            try:
+                ack = decode_chat_ack(result["chatAck"])
+            except ValueError as exc:
+                raise XhsApiError("Chat send result unknown; could not decode acknowledgment") from exc
+            if ack["msg"] != "ok":
+                raise XhsApiError(f"Chat send rejected: {ack['msg']}", code=ack["code"])
+        return {"receiver_id": receiver_id, "ack": ack, "response": result if ack is None else None}
+
 
 class AuthEndpointsMixin:
     """Authentication-specific endpoints."""
