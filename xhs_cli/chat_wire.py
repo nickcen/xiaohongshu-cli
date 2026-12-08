@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 import uuid
 
@@ -37,14 +36,13 @@ def encode_text_message(
     sender: str, receiver: str, text: str, *, mid: str | None = None, ts: int | None = None
 ) -> bytes:
     """Encode ChatOneMessage.chatSendMessage for a single text message."""
-    content = json.dumps({"contentType": 1, "text": text}, ensure_ascii=False, separators=(",", ":"))
     message = b"".join((
         _string(1, mid or str(uuid.uuid4())),
         _number(2, ts if ts is not None else int(time.time() * 1000)),
         _string(3, ""),
         _string(4, sender),
         _string(5, receiver),
-        _string(6, content),
+        _string(6, text),
         _number(7, 1),
         _string(8, ""),
         _number(9, 0),

@@ -45,7 +45,7 @@ def test_chat_wire_encodes_text_and_encrypts_all_blocks():
     assert inner[2] == 123456789
     assert inner[4] == b"sender"
     assert inner[5] == b"receiver"
-    assert json.loads(inner[6])["text"] == "你好" * 100
+    assert inner[6].decode("utf-8") == "你好" * 100
     assert inner[7] == 1
     assert len(encrypt_message(wire)) % 128 == 0
 
