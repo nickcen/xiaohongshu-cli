@@ -671,18 +671,73 @@ class NotificationEndpointsMixin:
 
     def send_chat_text(self, receiver_id: str, text: str) -> dict[str, Any]:
         """Send a text private message through the web chat HTTP short link."""
-        import httpx
-
-        from .chat_wire import decode_chat_ack, encode_text_message, encrypt_message
-        from .constants import EDITH_HOST, HOME_URL
-        from .exceptions import XhsApiError
-        from .signing import sign_main_api
+        from .chat_wire import encode_text_message
 
         sender_id = self.get_self_info().get("user_id")
         if not sender_id:
             raise XhsApiError("Could not resolve current user ID for chat")
+        return self._send_chat_message(receiver_id, encode_text_message(sender_id, receiver_id, text))
+
+    def send_chat_note(
+        self, receiver_id: str, note_id: str, *, xsec_token: str = "", xsec_source: str = ""
+    ) -> dict[str, Any]:
+        """Send a native note card in a private chat."""
+        from urllib.parse import urlencode
+
+        from .chat_wire import encode_note_message
+
+        sender_info = self.get_self_info()
+        try:
+            detail = self.get_note_detail(note_id, xsec_token=xsec_token, xsec_source=xsec_source)
+            note = detail.get("items", [{}])[0].get("note_card", {}) if "items" in detail else detail
+        except (NeedVerifyError, XhsApiError):
+            note = {}
+            for page in range(5):
+                listing = self.get_creator_note_list(page=page)
+                notes = listing.get("notes", listing.get("note_list", []))
+                note = next((item for item in notes if str(item.get("id", item.get("note_id", ""))) == note_id), {})
+                if note or not notes:
+                    break
+            if note:
+                xsec_token = xsec_token or note.get("xsec_token", "")
+                xsec_source = xsec_source or note.get("xsec_source", "")
+        if not isinstance(note, dict) or not note:
+            raise XhsApiError("Could not load note details for chat card")
+        image = (note.get("image_list") or note.get("images_list") or [{}])[0]
+        cover = note.get("cover") or image.get("url_default") or image.get("url") or image.get("url_pre") or ""
+        user = note.get("user") or note.get("user_info") or sender_info
+        params = {"xsec_token": xsec_token, "xsec_source": xsec_source} if xsec_token else {}
+        link = f"{HOME_URL}/explore/{note_id}"
+        if params:
+            link += "?" + urlencode(params)
+        card = {
+            "type": "note",
+            "id": note_id,
+            "title": note.get("title") or note.get("display_title") or note.get("desc", "")[:40],
+            "cover": cover,
+            "noteType": note.get("type", "normal"),
+            "user": {"nickname": user.get("nickname", ""), "image": user.get("image", "")},
+            "link": link,
+        }
+        if not card["title"] or not card["cover"]:
+            raise XhsApiError("Note title or cover is missing; cannot build chat card")
+        sender_id = sender_info.get("user_id")
+        if not sender_id:
+            raise XhsApiError("Could not resolve current user ID for chat")
+        result = self._send_chat_message(receiver_id, encode_note_message(sender_id, receiver_id, card))
+        return {**result, "note_id": note_id}
+
+    def _send_chat_message(self, receiver_id: str, wire: bytes) -> dict[str, Any]:
+        """Send one encrypted chat message; never retry an uncertain delivery."""
+        import httpx
+
+        from .chat_wire import decode_chat_ack, encrypt_message
+        from .constants import EDITH_HOST, HOME_URL
+        from .exceptions import XhsApiError
+        from .signing import sign_main_api
+
         uri = "/api/im/web/short_link/send_message"
-        payload = {"message": encrypt_message(encode_text_message(sender_id, receiver_id, text))}
+        payload = {"message": encrypt_message(wire)}
         headers = {**self._base_headers(), **sign_main_api("POST", uri, self.cookies, payload=payload)}
         headers["referer"] = f"{HOME_URL}/chat?openUid={receiver_id}"
         # A timeout after submission may still mean delivery; never auto-retry a private message.

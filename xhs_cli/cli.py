@@ -117,6 +117,7 @@ cli.add_command(notifications.notifications)
 cli.add_command(notifications.reply_notification)
 cli.add_command(notifications.unread)
 cli.add_command(chat.send_message)
+cli.add_command(chat.send_note)
 
 if __name__ == "__main__":
     cli()

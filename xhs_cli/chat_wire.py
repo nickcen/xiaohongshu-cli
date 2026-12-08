@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
+from typing import Any
 
 from Crypto.Cipher import PKCS1_v1_5
 from Crypto.PublicKey import RSA
@@ -32,24 +34,46 @@ def _number(field: int, value: int) -> bytes:
     return _varint(field << 3) + _varint(value)
 
 
-def encode_text_message(
-    sender: str, receiver: str, text: str, *, mid: str | None = None, ts: int | None = None
+def encode_chat_message(
+    sender: str, receiver: str, content: str, content_type: int, *, mid: str | None = None, ts: int | None = None
 ) -> bytes:
-    """Encode ChatOneMessage.chatSendMessage for a single text message."""
+    """Encode ChatOneMessage.chatSendMessage."""
+    content_bean = json.dumps({
+        "content": content,
+        "contentType": content_type,
+        "nickname": "",
+        "notFrontChain": False,
+        "notUnreadCount": False,
+        "frontChain": "",
+    }, ensure_ascii=False, separators=(",", ":"))
     message = b"".join((
         _string(1, mid or str(uuid.uuid4())),
         _number(2, ts if ts is not None else int(time.time() * 1000)),
         _string(3, ""),
         _string(4, sender),
         _string(5, receiver),
-        _string(6, text),
-        _number(7, 1),
+        _string(6, content_bean),
+        _number(7, content_type),
         _string(8, ""),
         _number(9, 0),
         _string(11, ""),
         _number(12, 1),
     ))
     return _number(1, 1) + _varint(74) + _varint(len(message)) + message
+
+
+def encode_text_message(
+    sender: str, receiver: str, text: str, *, mid: str | None = None, ts: int | None = None
+) -> bytes:
+    return encode_chat_message(sender, receiver, text, 1, mid=mid, ts=ts)
+
+
+def encode_note_message(
+    sender: str, receiver: str, note: dict[str, Any], *, mid: str | None = None, ts: int | None = None
+) -> bytes:
+    """Encode a native TYPE_CARD note message (the card data lives in content)."""
+    content = json.dumps(note, ensure_ascii=False, separators=(",", ":"))
+    return encode_chat_message(sender, receiver, content, 3, mid=mid, ts=ts)
 
 
 def encrypt_message(payload: bytes) -> str:
