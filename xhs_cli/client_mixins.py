@@ -682,8 +682,6 @@ class NotificationEndpointsMixin:
         self, receiver_id: str, note_id: str, *, xsec_token: str = "", xsec_source: str = ""
     ) -> dict[str, Any]:
         """Send a native note card in a private chat."""
-        from urllib.parse import urlencode
-
         from .chat_wire import encode_note_message
 
         sender_info = self.get_self_info()
@@ -706,18 +704,22 @@ class NotificationEndpointsMixin:
         image = (note.get("image_list") or note.get("images_list") or [{}])[0]
         cover = note.get("cover") or image.get("url_default") or image.get("url") or image.get("url_pre") or ""
         user = note.get("user") or note.get("user_info") or sender_info
-        params = {"xsec_token": xsec_token, "xsec_source": xsec_source} if xsec_token else {}
-        link = f"{HOME_URL}/explore/{note_id}"
-        if params:
-            link += "?" + urlencode(params)
         card = {
+            "frontChain": "[笔记]",
             "type": "note",
             "id": note_id,
             "title": note.get("title") or note.get("display_title") or note.get("desc", "")[:40],
             "cover": cover,
+            "image": cover,
             "noteType": note.get("type", "normal"),
-            "user": {"nickname": user.get("nickname", ""), "image": user.get("image", "")},
-            "link": link,
+            "user": {
+                "id": user.get("user_id", user.get("id", "")),
+                "nickname": user.get("nickname", ""),
+                "image": user.get("image", ""),
+            },
+            "link": f"xhsdiscover://item/{note_id}?type={note.get('type', 'normal')}&sourceId=message&feedType=single",
+            "ts": 0,
+            "showExpression": True,
         }
         if not card["title"] or not card["cover"]:
             raise XhsApiError("Note title or cover is missing; cannot build chat card")

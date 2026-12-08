@@ -38,21 +38,13 @@ def encode_chat_message(
     sender: str, receiver: str, content: str, content_type: int, *, mid: str | None = None, ts: int | None = None
 ) -> bytes:
     """Encode ChatOneMessage.chatSendMessage."""
-    content_bean = json.dumps({
-        "content": content,
-        "contentType": content_type,
-        "nickname": "",
-        "notFrontChain": False,
-        "notUnreadCount": False,
-        "frontChain": "",
-    }, ensure_ascii=False, separators=(",", ":"))
     message = b"".join((
         _string(1, mid or str(uuid.uuid4())),
         _number(2, ts if ts is not None else int(time.time() * 1000)),
         _string(3, ""),
         _string(4, sender),
         _string(5, receiver),
-        _string(6, content_bean),
+        _string(6, content),
         _number(7, content_type),
         _string(8, ""),
         _number(9, 0),

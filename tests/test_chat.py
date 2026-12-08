@@ -46,7 +46,7 @@ def test_chat_wire_encodes_text_and_encrypts_all_blocks():
     assert inner[2] == 123456789
     assert inner[4] == b"sender"
     assert inner[5] == b"receiver"
-    assert json.loads(inner[6])["content"] == "你好" * 100
+    assert inner[6].decode("utf-8") == "你好" * 100
     assert inner[7] == 1
     assert len(encrypt_message(wire)) % 128 == 0
 
@@ -55,7 +55,7 @@ def test_note_card_uses_native_card_type():
     card = {"type": "note", "id": "note-1", "title": "A note", "cover": "https://example.com/a.jpg"}
     inner = _fields(_fields(encode_note_message("sender", "receiver", card, mid="fixed", ts=1))[9])
     assert inner[7] == 3
-    assert json.loads(json.loads(inner[6])["content"]) == card
+    assert json.loads(inner[6]) == card
 
 
 def test_send_message_command_accepts_open_uid(monkeypatch):
@@ -109,13 +109,13 @@ def test_send_chat_note_builds_card_from_note_detail(monkeypatch):
     result = client.send_chat_note("recipient", "note-1", xsec_token="token-1", xsec_source="pc_feed")
     client.close()
     inner = _fields(_fields(captured["wire"])[9])
-    card = json.loads(json.loads(inner[6])["content"])
+    card = json.loads(inner[6])
     assert result["note_id"] == "note-1"
     assert inner[7] == 3
     assert card["type"] == "note"
     assert card["title"] == "A note"
     assert card["cover"] == "https://example.com/cover.jpg"
-    assert card["link"].startswith("https://www.xiaohongshu.com/explore/note-1?")
+    assert card["link"].startswith("xhsdiscover://item/note-1?")
 
 
 def test_send_chat_note_uses_creator_listing_when_detail_unavailable(monkeypatch):
@@ -134,10 +134,10 @@ def test_send_chat_note_uses_creator_listing_when_detail_unavailable(monkeypatch
     monkeypatch.setattr(client, "_send_chat_message", lambda receiver, wire: (wire_messages.append(wire), {})[1])
     client.send_chat_note("recipient", "note-1")
     client.close()
-    card = json.loads(json.loads(_fields(_fields(wire_messages[0])[9])[6])["content"])
+    card = json.loads(_fields(_fields(wire_messages[0])[9])[6])
     assert card["title"] == "Own note"
     assert card["user"]["nickname"] == "Author"
-    assert "creator-token" in card["link"]
+    assert card["frontChain"] == "[笔记]"
 
 
 def test_chat_transport_posts_signed_encrypted_payload_once(monkeypatch):
