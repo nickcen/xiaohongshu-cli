@@ -24,6 +24,7 @@ def test_browser_qr_login_passes_configured_proxy(monkeypatch):
     monkeypatch.setitem(sys.modules, "camoufox.sync_api", types.SimpleNamespace(Camoufox=fake_camoufox))
     with pytest.raises(RuntimeError, match="browser launch intercepted"):
         _browser_assisted_qrcode_login()
+    assert captured["headless"] is True
     assert captured["proxy"] == {"server": "http://127.0.0.1:7890"}
 
 

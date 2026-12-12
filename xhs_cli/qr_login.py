@@ -358,7 +358,7 @@ def _browser_assisted_qrcode_login(
     _emit_status(on_status, "🔑 Starting browser-assisted QR login...")
 
     proxy = os.environ.get("XHS_CLI_PROXY")
-    with Camoufox(headless=False, **({"proxy": {"server": proxy}} if proxy else {})) as browser:
+    with Camoufox(headless=True, **({"proxy": {"server": proxy}} if proxy else {})) as browser:
         page = browser.new_page()
 
         def _handle_response(response) -> None:
