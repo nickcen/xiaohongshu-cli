@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 from .client import XhsClient
 from .cookies import save_cookies
@@ -358,7 +359,14 @@ def _browser_assisted_qrcode_login(
     _emit_status(on_status, "🔑 Starting browser-assisted QR login...")
 
     proxy = os.environ.get("XHS_CLI_PROXY")
-    with Camoufox(headless=True, **({"proxy": {"server": proxy}} if proxy else {})) as browser:
+    browser_proxy = None
+    if proxy:
+        parsed = urlsplit(proxy)
+        browser_proxy = {"server": f"{parsed.scheme}://{parsed.netloc.rsplit('@', 1)[-1]}"}
+        if parsed.username is not None:
+            browser_proxy["username"] = unquote(parsed.username)
+            browser_proxy["password"] = unquote(parsed.password or "")
+    with Camoufox(headless=True, **({"proxy": browser_proxy} if browser_proxy else {})) as browser:
         page = browser.new_page()
 
         def _handle_response(response) -> None:

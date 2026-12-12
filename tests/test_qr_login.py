@@ -28,6 +28,27 @@ def test_browser_qr_login_passes_configured_proxy(monkeypatch):
     assert captured["proxy"] == {"server": "http://127.0.0.1:7890"}
 
 
+def test_browser_qr_login_splits_proxy_credentials(monkeypatch):
+    from xhs_cli.qr_login import _browser_assisted_qrcode_login
+
+    captured = {}
+
+    def fake_camoufox(**kwargs):
+        captured.update(kwargs)
+        raise RuntimeError("browser launch intercepted")
+
+    monkeypatch.setenv("XHS_CLI_PROXY", "http://user%40example.com:p%40ss@127.0.0.1:7890")
+    monkeypatch.setattr("xhs_cli.qr_login._ensure_camoufox_ready", lambda: None)
+    monkeypatch.setitem(sys.modules, "camoufox.sync_api", types.SimpleNamespace(Camoufox=fake_camoufox))
+    with pytest.raises(RuntimeError, match="browser launch intercepted"):
+        _browser_assisted_qrcode_login()
+    assert captured["proxy"] == {
+        "server": "http://127.0.0.1:7890",
+        "username": "user@example.com",
+        "password": "p@ss",
+    }
+
+
 class _FakeQrClient:
     instances = []
 
